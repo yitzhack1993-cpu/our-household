@@ -11,13 +11,14 @@ function normalizeState(value) {
   const next = value && typeof value === 'object' ? value : {};
   state = { ...structuredClone(defaults), ...next };
   state.fixed = (Array.isArray(next.fixed) ? next.fixed : defaults.fixed).map(x => ({ ...x, category: x.category || 'אחר', owner: x.owner === 'שלי' ? 'יצחק' : (x.owner || 'משותפת') }));
-  state.expenses = (Array.isArray(next.expenses) ? next.expenses : []).map(x => ({ ...x, owner: x.owner === 'שלי' ? 'יצחק' : (x.owner || 'משותפת') }));
+  state.expenses = (Array.isArray(next.expenses) ? next.expenses : []).map(x => ({ id: x.id || crypto.randomUUID(), ...x, owner: x.owner === 'שלי' ? 'יצחק' : (x.owner || 'משותפת') }));
   state.events = Array.isArray(next.events) ? next.events : structuredClone(defaults.events);
   state.monthData = next.monthData && typeof next.monthData === 'object' ? next.monthData : {};
   return state;
 }
 normalizeState(state);
 const cloud = window.householdCloud;
+let editingExpenseId = null;
 const parseAmount = value => { const normalized = String(value ?? '').trim().replace(/[₪\s]/g, '').replace(/,/g, ''); const number = Number(normalized); return Number.isFinite(number) ? number : 0; };
 const money = n => '₪' + Math.round(parseAmount(n)).toLocaleString('he-IL');
 const monthName = month => new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' }).format(new Date(month + '-01'));
@@ -43,7 +44,7 @@ function renderFixed() { document.querySelector('#fixedSettings').innerHTML = st
 function render() {
   const t = totals(); document.querySelector('#monthTitle').textContent = monthName(state.month); document.querySelector('#income').textContent = money(t.income); document.querySelector('#expenses').textContent = money(t.total); document.querySelector('#remaining').textContent = money(t.remaining); document.querySelector('#fixedTotal').textContent = money(t.fixed); document.querySelector('#variableTotal').textContent = money(t.variable); document.querySelector('#myTotal').textContent = money(state.expenses.filter(x => x.month === state.month && x.owner === 'יצחק').reduce((s, x) => s + Number(x.amount || 0), 0)); document.querySelector('#moriaTotal').textContent = money(state.expenses.filter(x => x.month === state.month && x.owner === 'מוריה').reduce((s, x) => s + Number(x.amount || 0), 0)); document.querySelector('#progressBar').style.width = Math.min(100, Math.max(0, t.total / (t.income || 1) * 100)) + '%';
   const upcoming = state.events.filter(x => new Date(x.date) >= new Date()).slice(0, 3); document.querySelector('#events').innerHTML = upcoming.length ? upcoming.map(x => `<article class="event"><div><b>${x.title}</b><span>${new Date(x.date).toLocaleDateString('he-IL', { day: 'numeric', month: 'long' })}</span></div><span class="tag">מומלץ לחסוך ${money(x.cost)}</span></article>`).join('') : '<div class="empty">אין אירועים קרובים</div>';
-  const items = state.expenses.filter(x => x.month === state.month).slice().reverse().slice(0, 5); document.querySelector('#expensesList').innerHTML = items.length ? items.map(x => `<article class="expense"><div><b>${categories[x.category] || '📌'} ${x.description}</b><small>${x.owner} · ${x.category || 'אחר'}</small></div><span class="amount">-${money(x.amount)}</span></article>`).join('') : '<div class="empty">עדיין לא הוזנו הוצאות משתנות</div>';
+  const items = state.expenses.filter(x => x.month === state.month).slice().reverse().slice(0, 5); document.querySelector('#expensesList').innerHTML = items.length ? items.map(x => `<article class="expense"><div><b>💸 ${x.description}</b><small>${x.owner}</small></div><div class="expense-actions"><span class="amount">-${money(x.amount)}</span><button type="button" class="expense-action edit-expense" data-edit-expense="${x.id || ''}" aria-label="עריכת הוצאה">✎</button><button type="button" class="expense-action delete-expense" data-delete-expense="${x.id || ''}" aria-label="מחיקת הוצאה">×</button></div></article>`).join('') : '<div class="empty">עדיין לא הוזנו הוצאות משתנות</div>';
   renderChart(); save();
 }
 async function openSettings(event) {
@@ -65,7 +66,7 @@ async function openSettings(event) {
     document.querySelector('#inviteCode').value = 'לא מחובר לענן';
   }
 }
-document.querySelector('#addExpenseBtn').onclick = () => document.querySelector('#expenseDialog').showModal();
+document.querySelector('#addExpenseBtn').onclick = () => { editingExpenseId = null; document.querySelector('#expenseForm').reset(); document.querySelector('#expenseDialogTitle').textContent = 'הוצאה משתנה'; document.querySelector('#expenseSubmit').textContent = 'הוסף הוצאה'; document.querySelector('#expenseDialog').showModal(); };
 document.querySelector('#settingsBtn')?.addEventListener('click', openSettings);
 document.querySelector('#authBtn').onclick = async () => { if (cloud?.getUser()) await cloud.signOut(); else if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר לענן, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 document.querySelector('#loginGoogleBtn').onclick = async () => { cloud?.setRememberDevice(document.querySelector('#rememberDevice').checked); if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
@@ -83,7 +84,8 @@ document.querySelector('#calendarBtn').onclick = async () => {
   }
 };
 document.querySelectorAll('.month-arrow').forEach(button => button.onclick = () => { const d = new Date(state.month + '-01'); d.setMonth(d.getMonth() + Number(button.dataset.shift)); loadMonth(d.toISOString().slice(0, 7)); render(); });
-document.querySelector('#expenseForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); state.expenses.push({ description: f.get('description'), amount: parseAmount(f.get('amount')), category: f.get('category'), owner: f.get('owner'), month: state.month }); e.target.reset(); document.querySelector('#expenseDialog').close(); render(); };
+document.querySelector('#expenseForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); const values = { description: String(f.get('description') || '').trim(), amount: parseAmount(f.get('amount')), owner: f.get('owner'), month: state.month }; const existing = state.expenses.find(x => x.id === editingExpenseId); if (existing) Object.assign(existing, values); else state.expenses.push({ id: crypto.randomUUID(), ...values }); editingExpenseId = null; document.querySelector('#expenseDialog').close(); render(); };
+document.querySelector('#expensesList').onclick = e => { const editButton = e.target.closest('[data-edit-expense]'); const deleteButton = e.target.closest('[data-delete-expense]'); const id = (editButton || deleteButton)?.dataset.editExpense || (editButton || deleteButton)?.dataset.deleteExpense; if (!id) return; const item = state.expenses.find(x => x.id === id); if (!item) return; if (deleteButton) { if (confirm('למחוק את ההוצאה הזו?')) { state.expenses = state.expenses.filter(x => x.id !== id); render(); } return; } editingExpenseId = id; const form = document.querySelector('#expenseForm'); form.elements.namedItem('description').value = item.description || ''; form.elements.namedItem('amount').value = item.amount || ''; form.elements.namedItem('owner').value = item.owner || 'משותפת'; document.querySelector('#expenseDialogTitle').textContent = 'עריכת הוצאה'; document.querySelector('#expenseSubmit').textContent = 'שמירת שינוי'; document.querySelector('#expenseDialog').showModal(); };
 document.querySelector('#settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); state.myIncome = parseAmount(f.get('myIncome')); state.moriaIncome = parseAmount(f.get('moriaIncome')); document.querySelectorAll('.fixed-row [data-k]').forEach(input => { state.fixed[input.dataset.i][input.dataset.k] = input.dataset.k === 'amount' ? parseAmount(input.value) : input.value; }); document.querySelector('#settingsDialog').close(); render(); };
 document.querySelector('#addFixedBtn').onclick = () => { state.fixed.push({ name: 'הוצאה חדשה', amount: 0, owner: 'משותפת', category: 'אחר' }); renderFixed(); };
 document.querySelector('#fixedSettings').onclick = e => { if (e.target.dataset.remove) { state.fixed.splice(Number(e.target.dataset.remove), 1); renderFixed(); } };

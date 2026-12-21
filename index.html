@@ -73,12 +73,11 @@
   </main>
 
   <dialog id="expenseDialog"><form method="dialog" id="expenseForm">
-    <div class="dialog-head"><h2>הוצאה משתנה</h2><button value="cancel" class="close">×</button></div>
+    <div class="dialog-head"><h2 id="expenseDialogTitle">הוצאה משתנה</h2><button value="cancel" class="close">×</button></div>
     <label>תיאור<input name="description" required placeholder="למשל: סופר" /></label>
     <label>סכום<input name="amount" required type="text" inputmode="decimal" placeholder="למשל 1,500" /></label>
-    <label>קטגוריה<select name="category"><option>מזון</option><option>דיור</option><option>חשבונות</option><option>רכב</option><option>בילויים</option><option>קניות</option><option>בריאות</option><option>מנויים</option><option>הלוואות</option><option>מעון</option><option>ביטוחים</option><option>אחר</option></select></label>
     <label>מי שילם<select name="owner"><option>יצחק</option><option>מוריה</option><option>משותפת</option></select></label>
-    <button class="primary" value="default">הוסף הוצאה</button>
+    <button class="primary" id="expenseSubmit" value="default">הוסף הוצאה</button>
   </form></dialog>
 
   <dialog id="settingsDialog"><form method="dialog" id="settingsForm">
