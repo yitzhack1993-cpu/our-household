@@ -12,6 +12,11 @@
 
   async function init() {
     if (!client) return { enabled: false };
+    const code = new URLSearchParams(window.location.search).get('code');
+    if (code) {
+      try { await client.auth.exchangeCodeForSession(code); } catch (error) { console.error('Google session exchange failed', error); }
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
     const { data } = await client.auth.getSession();
     user = data.session?.user || null;
     if (user) await ensureMembership();
@@ -54,7 +59,7 @@
     return client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href } });
   }
 
-  function setRememberDevice(value) { localStorage.setItem(rememberKey, value ? 'true' : 'false'); if (ready) client = createClient(); }
+  function setRememberDevice(value) { localStorage.setItem(rememberKey, value ? 'true' : 'false'); }
 
   async function signOut() { if (client) await client.auth.signOut(); }
 
