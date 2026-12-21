@@ -5,7 +5,10 @@
   let user = null;
   let householdId = null;
 
-  if (ready) client = window.supabase.createClient(cfg.url, cfg.publishableKey);
+  const rememberKey = 'household-remember-device';
+  const shouldRemember = () => localStorage.getItem(rememberKey) !== 'false';
+  const createClient = () => window.supabase.createClient(cfg.url, cfg.publishableKey, { auth: { persistSession: shouldRemember(), autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'household-budget-auth' } });
+  if (ready) client = createClient();
 
   async function init() {
     if (!client) return { enabled: false };
@@ -51,6 +54,8 @@
     return client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href } });
   }
 
+  function setRememberDevice(value) { localStorage.setItem(rememberKey, value ? 'true' : 'false'); if (ready) client = createClient(); }
+
   async function signOut() { if (client) await client.auth.signOut(); }
 
   async function load() {
@@ -66,5 +71,5 @@
     if (error) console.warn('Cloud save failed', error);
   }
 
-  window.householdCloud = { enabled: ready, init, signIn, signOut, load, save, createHousehold, joinHousehold, getHouseholdInfo, hasMembership: () => Boolean(householdId), getUser: () => user };
+  window.householdCloud = { enabled: ready, init, signIn, signOut, load, save, createHousehold, joinHousehold, getHouseholdInfo, setRememberDevice, hasMembership: () => Boolean(householdId), getUser: () => user };
 })();

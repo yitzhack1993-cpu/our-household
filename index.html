@@ -4,10 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f766e" />
-  <link rel="apple-touch-icon" href="app-icon.png" />
+  <link rel="apple-touch-icon" href="app-icon-v2.png" />
+  <link rel="apple-touch-icon-precomposed" href="app-icon-v2.png" />
   <title>הבית שלנו — ניהול משק הבית</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="login-fixes.css" />
 </head>
 <body>
   <section id="loginScreen" class="login-screen" aria-label="כניסה למערכת">
@@ -23,6 +25,7 @@
         <span class="google-icon">G</span>
         <span>התחברות באמצעות Google</span>
       </button>
+      <label class="remember-device"><input id="rememberDevice" type="checkbox" checked /> זכור את המכשיר</label>
       <p class="login-note">הנתונים שלכם פרטיים ומאובטחים</p>
     </div>
   </section>

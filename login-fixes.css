@@ -1,0 +1,3 @@
+.remember-device{display:flex;align-items:center;justify-content:center;gap:8px;margin:16px 0 0;color:#d5eceb;font-size:13px;font-weight:400}
+.remember-device input{width:16px;height:16px;margin:0;accent-color:#f6c85f}
+#loginScreen[hidden],#appShell[hidden]{display:none!important}
