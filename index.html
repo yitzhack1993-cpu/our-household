@@ -13,6 +13,7 @@
   <style>
     .side-bubble{position:fixed;left:16px;border:0;border-radius:50%;width:52px;height:52px;z-index:5;background:#fff;color:#0f766e;box-shadow:0 8px 24px #153c4430;font-size:22px;cursor:pointer}.event-bubble{bottom:86px}.resource-bubble{bottom:24px;background:#f6c85f;color:#17333a}.side-bubble:hover{transform:scale(1.05)}
     .expense-actions{display:flex;align-items:center;gap:6px}.expense-action{border:0;background:transparent;border-radius:8px;padding:4px 7px;font-size:18px;line-height:1;cursor:pointer}.edit-expense{color:#0f766e}.delete-expense{color:#b42318}.expense-action:hover{background:#eef7f6}
+    .gift-card-row{display:grid;grid-template-columns:1fr 100px 34px;gap:7px;margin:8px 0}.gift-card-row input{margin:0}
   </style>
 </head>
 <body>
@@ -99,7 +100,7 @@
     <div class="dialog-head"><h2>כסף זמין</h2><button value="cancel" class="close">×</button></div>
     <p class="muted">הנתונים האלה מוצגים בבועה הצפה ונשמרים בהגדרות משק הבית.</p>
     <label>מזומן שיש ברשותנו<input name="cash" type="text" inputmode="decimal" placeholder="למשל 1,500" /></label>
-    <label>שווי גיפט קארד<input name="giftCards" type="text" inputmode="decimal" placeholder="למשל 500" /></label>
+    <h3>גיפט קארדים</h3><div id="giftCardsResources" class="gift-cards-list"></div><button type="button" class="secondary" id="addGiftCardResources">＋ גיפט קארד</button>
     <button class="primary" value="default">שמירת כסף זמין</button>
   </form></dialog>
 
@@ -114,7 +115,7 @@
     <label>קוד הזמנה למוריה<input id="inviteCode" readonly placeholder="יתווסף לאחר התחברות" /></label>
     <h3>כסף זמין</h3>
     <label>מזומן<input name="cash" type="text" inputmode="decimal" placeholder="למשל 1,500" /></label>
-    <label>גיפט קארד<input name="giftCards" type="text" inputmode="decimal" placeholder="למשל 500" /></label>
+    <div id="giftCardsSettings" class="gift-cards-list"></div><button type="button" class="secondary" id="addGiftCardSettings">＋ גיפט קארד</button>
     <button class="primary" value="default">שמירת הגדרות</button>
     <h3>חודשים קודמים</h3>
     <div id="historyList" class="history-list"></div>
