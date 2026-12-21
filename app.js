@@ -4,7 +4,7 @@ const categoryColors = { מזון: '#f59e0b', דיור: '#0f766e', חשבונו�
 const defaults = {
   month: new Date().toISOString().slice(0, 7), myIncome: 9000, moriaIncome: 8500,
   fixed: [{ name: 'שכירות', amount: 4500, owner: 'משותפת', category: 'דיור' }, { name: 'חשמל ומים', amount: 450, owner: 'משותפת', category: 'חשבונות' }, { name: 'מנויים', amount: 180, owner: 'יצחק', category: 'מנויים' }],
-  expenses: [], events: [{ title: 'יום הולדת במשפחה', date: '2026-12-27', cost: 350 }, { title: 'Black Friday', date: '2026-11-27', cost: 800 }], monthData: {}
+  expenses: [], events: [], annualEvents: [], resources: { cash: 0, giftCards: 0 }, monthData: {}
 };
 let state = JSON.parse(localStorage.getItem(key) || 'null') || defaults;
 function normalizeState(value) {
@@ -12,7 +12,9 @@ function normalizeState(value) {
   state = { ...structuredClone(defaults), ...next };
   state.fixed = (Array.isArray(next.fixed) ? next.fixed : defaults.fixed).map(x => ({ ...x, category: x.category || 'אחר', owner: x.owner === 'שלי' ? 'יצחק' : (x.owner || 'משותפת') }));
   state.expenses = (Array.isArray(next.expenses) ? next.expenses : []).map(x => ({ id: x.id || crypto.randomUUID(), ...x, owner: x.owner === 'שלי' ? 'יצחק' : (x.owner || 'משותפת') }));
-  state.events = Array.isArray(next.events) ? next.events : structuredClone(defaults.events);
+  state.events = (Array.isArray(next.events) ? next.events : []).filter(x => x.source !== 'calendar').map(x => ({ id: x.id || crypto.randomUUID(), ...x }));
+  state.annualEvents = Array.isArray(next.annualEvents) ? next.annualEvents : [];
+  state.resources = { ...defaults.resources, ...(next.resources || {}) };
   state.monthData = next.monthData && typeof next.monthData === 'object' ? next.monthData : {};
   return state;
 }
@@ -22,6 +24,27 @@ let editingExpenseId = null;
 const parseAmount = value => { const normalized = String(value ?? '').trim().replace(/[₪\s]/g, '').replace(/,/g, ''); const number = Number(normalized); return Number.isFinite(number) ? number : 0; };
 const money = n => '₪' + Math.round(parseAmount(n)).toLocaleString('he-IL');
 const monthName = month => new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' }).format(new Date(month + '-01'));
+const annualFamilyEvents = [
+  [1, 1, 'יום הולדת למיה'], [1, 2, 'יום הולדת יצחק'], [1, 15, 'יום הולדת של שמעון'], [3, 20, 'יום הולדת יוסף'],
+  [4, 11, 'יום הולדת דודי'], [4, 27, 'יום הולדת אלמה'], [5, 15, 'יום הולדת עדנה'], [6, 22, 'יום נישואין'],
+  [6, 28, 'יום הולדת שרית'], [7, 1, 'יום הולדת סהר'], [7, 26, 'יום הולדת אייר נחמן'], [8, 9, 'יום הולדת מוריה'],
+  [10, 20, 'יום הולדת בארי'], [10, 20, 'יום הולדת ליבי'], [11, 5, 'יום הולדת ליאון דוד'], [11, 9, 'יום הולדת חן אוחיון'], [11, 18, 'יום הולדת אימרי נחמן']
+];
+const isoDate = date => { const y = date.getFullYear(); const m = String(date.getMonth() + 1).padStart(2, '0'); const d = String(date.getDate()).padStart(2, '0'); return `${y}-${m}-${d}`; };
+function lastFridayOfNovember(year) { const date = new Date(year, 10, 30); while (date.getDay() !== 5) date.setDate(date.getDate() - 1); return date; }
+function tuBavDate(year) { try { const formatter = new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long' }); for (let month = 6; month <= 8; month += 1) for (let day = 1; day <= 31; day += 1) { const date = new Date(year, month - 1, day); if (date.getMonth() !== month - 1) continue; const parts = Object.fromEntries(formatter.formatToParts(date).map(x => [x.type, x.value])); if (parts.day === '15' && parts.month === 'Av') return isoDate(date); } } catch (error) {} return `${year}-08-01`; }
+function annualEventsFor(year) {
+  const events = annualFamilyEvents.map(([month, day, title]) => ({ id: `annual-${year}-${month}-${day}-${title}`, title, date: isoDate(new Date(year, month - 1, day)), cost: 0, recurring: true }));
+  const blackFriday = lastFridayOfNovember(year);
+  const cyberMonday = new Date(blackFriday); cyberMonday.setDate(cyberMonday.getDate() + 3);
+  return [...events,
+    { id: `annual-valentine-${year}`, title: 'ולנטיין — כדאי להיערך למתנה/בילוי', date: `${year}-02-14`, cost: 400, recurring: true },
+    { id: `annual-tubav-${year}`, title: 'ט״ו באב — יום האהבה העברי', date: tuBavDate(year), cost: 400, recurring: true },
+    { id: `annual-black-friday-${year}`, title: 'Black Friday — מתקרב חודש קניות, כדאי לחסוך מראש', date: isoDate(blackFriday), cost: 800, recurring: true },
+    { id: `annual-cyber-monday-${year}`, title: 'Cyber Monday — לבדוק מבצעים רק לפי תקציב', date: isoDate(cyberMonday), cost: 500, recurring: true }
+  ];
+}
+function upcomingEvents() { const year = new Date().getFullYear(); const now = new Date(); return [...annualEventsFor(year), ...annualEventsFor(year + 1), ...state.events].filter(x => new Date(`${x.date}T00:00:00`) >= now).sort((a, b) => new Date(a.date) - new Date(b.date)); }
 function snapshotCurrentMonth() { state.monthData[state.month] = { myIncome: state.myIncome, moriaIncome: state.moriaIncome, fixed: structuredClone(state.fixed) }; }
 function save() { snapshotCurrentMonth(); localStorage.setItem(key, JSON.stringify(state)); if (cloud?.enabled) cloud.save(state); }
 function loadMonth(month) { snapshotCurrentMonth(); const saved = state.monthData[month]; if (saved) { state.myIncome = saved.myIncome; state.moriaIncome = saved.moriaIncome; state.fixed = structuredClone(saved.fixed); } state.month = month; }
@@ -42,8 +65,8 @@ function renderHistory() {
 }
 function renderFixed() { document.querySelector('#fixedSettings').innerHTML = state.fixed.map((x, i) => `<div class="fixed-row"><input data-i="${i}" data-k="name" value="${x.name}" placeholder="שם"/><input data-i="${i}" data-k="amount" type="text" inputmode="decimal" value="${x.amount}" placeholder="סכום"/><select data-i="${i}" data-k="category">${Object.keys(categories).map(c => `<option ${c === x.category ? 'selected' : ''}>${c}</option>`).join('')}</select><button type="button" class="remove" data-remove="${i}">×</button></div>`).join(''); }
 function render() {
-  const t = totals(); document.querySelector('#monthTitle').textContent = monthName(state.month); document.querySelector('#income').textContent = money(t.income); document.querySelector('#expenses').textContent = money(t.total); document.querySelector('#remaining').textContent = money(t.remaining); document.querySelector('#fixedTotal').textContent = money(t.fixed); document.querySelector('#variableTotal').textContent = money(t.variable); document.querySelector('#myTotal').textContent = money(state.expenses.filter(x => x.month === state.month && x.owner === 'יצחק').reduce((s, x) => s + Number(x.amount || 0), 0)); document.querySelector('#moriaTotal').textContent = money(state.expenses.filter(x => x.month === state.month && x.owner === 'מוריה').reduce((s, x) => s + Number(x.amount || 0), 0)); document.querySelector('#progressBar').style.width = Math.min(100, Math.max(0, t.total / (t.income || 1) * 100)) + '%';
-  const upcoming = state.events.filter(x => new Date(x.date) >= new Date()).slice(0, 3); document.querySelector('#events').innerHTML = upcoming.length ? upcoming.map(x => `<article class="event"><div><b>${x.title}</b><span>${new Date(x.date).toLocaleDateString('he-IL', { day: 'numeric', month: 'long' })}</span></div><span class="tag">מומלץ לחסוך ${money(x.cost)}</span></article>`).join('') : '<div class="empty">אין אירועים קרובים</div>';
+  const t = totals(); document.querySelector('#monthTitle').textContent = monthName(state.month); document.querySelector('#income').textContent = money(t.income); document.querySelector('#expenses').textContent = money(t.total); document.querySelector('#remaining').textContent = money(t.remaining); document.querySelector('#fixedTotal').textContent = money(t.fixed); document.querySelector('#variableTotal').textContent = money(t.variable); document.querySelector('#myTotal').textContent = money(state.expenses.filter(x => x.month === state.month && x.owner === 'יצחק').reduce((s, x) => s + Number(x.amount || 0), 0)); document.querySelector('#moriaTotal').textContent = money(state.expenses.filter(x => x.month === state.month && x.owner === 'מוריה').reduce((s, x) => s + Number(x.amount || 0), 0)); document.querySelector('#progressBar').style.width = Math.min(100, Math.max(0, t.total / (t.income || 1) * 100)) + '%'; document.querySelector('#resourcesBtn').title = `מזומן: ${money(state.resources.cash)} · גיפט קארד: ${money(state.resources.giftCards)}`;
+  const upcoming = upcomingEvents().slice(0, 6); document.querySelector('#events').innerHTML = upcoming.length ? upcoming.map(x => `<article class="event"><div><b>${x.title}</b><span>${new Date(`${x.date}T00:00:00`).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div><span class="tag">${x.cost ? `מומלץ לחסוך ${money(x.cost)}` : (x.recurring ? 'אירוע שנתי' : 'תזכורת')}</span></article>`).join('') : '<div class="empty">אין אירועים קרובים</div>';
   const items = state.expenses.filter(x => x.month === state.month).slice().reverse().slice(0, 5); document.querySelector('#expensesList').innerHTML = items.length ? items.map(x => `<article class="expense"><div><b>💸 ${x.description}</b><small>${x.owner}</small></div><div class="expense-actions"><span class="amount">-${money(x.amount)}</span><button type="button" class="expense-action edit-expense" data-edit-expense="${x.id || ''}" aria-label="עריכת הוצאה">✎</button><button type="button" class="expense-action delete-expense" data-delete-expense="${x.id || ''}" aria-label="מחיקת הוצאה">×</button></div></article>`).join('') : '<div class="empty">עדיין לא הוזנו הוצאות משתנות</div>';
   renderChart(); save();
 }
@@ -56,6 +79,10 @@ async function openSettings(event) {
   const moriaIncome = form.elements.namedItem('moriaIncome');
   if (myIncome) myIncome.value = state.myIncome;
   if (moriaIncome) moriaIncome.value = state.moriaIncome;
+  const cash = form.elements.namedItem('cash');
+  const giftCards = form.elements.namedItem('giftCards');
+  if (cash) cash.value = state.resources.cash;
+  if (giftCards) giftCards.value = state.resources.giftCards;
   renderFixed();
   renderHistory();
   if (!dialog.open) dialog.showModal();
@@ -70,23 +97,16 @@ document.querySelector('#addExpenseBtn').onclick = () => { editingExpenseId = nu
 document.querySelector('#settingsBtn')?.addEventListener('click', openSettings);
 document.querySelector('#authBtn').onclick = async () => { if (cloud?.getUser()) await cloud.signOut(); else if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר לענן, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 document.querySelector('#loginGoogleBtn').onclick = async () => { cloud?.setRememberDevice(document.querySelector('#rememberDevice').checked); if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
-document.querySelector('#calendarBtn').onclick = async () => {
-  if (!cloud?.getUser()) { alert('יש להתחבר באמצעות Google לפני סנכרון היומן.'); return; }
-  try {
-    const calendarEvents = await cloud.getCalendarEvents();
-    state.events = [...state.events.filter(x => x.source !== 'calendar'), ...calendarEvents];
-    save();
-    render();
-    alert(`סונכרנו ${calendarEvents.length} אירועים קרובים מהיומן.`);
-  } catch (error) {
-    if (error?.code === 'CALENDAR_SCOPE_REQUIRED') await cloud.signIn({ calendar: true });
-    else alert('סנכרון היומן נכשל: ' + (error?.message || 'שגיאה לא ידועה'));
-  }
-};
+const openEventDialog = () => { const form = document.querySelector('#eventForm'); form.reset(); form.elements.namedItem('date').value = isoDate(new Date()); document.querySelector('#eventDialog').showModal(); };
+document.querySelector('#addEventBtn').onclick = openEventDialog;
+document.querySelector('#sideAddEventBtn').onclick = openEventDialog;
+document.querySelector('#resourcesBtn').onclick = () => { const form = document.querySelector('#resourcesForm'); form.elements.namedItem('cash').value = state.resources.cash; form.elements.namedItem('giftCards').value = state.resources.giftCards; document.querySelector('#resourcesDialog').showModal(); };
+document.querySelector('#eventForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); state.events.push({ id: crypto.randomUUID(), title: String(f.get('title') || '').trim(), date: f.get('date'), cost: parseAmount(f.get('cost')), oneTime: true }); document.querySelector('#eventDialog').close(); render(); };
+document.querySelector('#resourcesForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); state.resources = { cash: parseAmount(f.get('cash')), giftCards: parseAmount(f.get('giftCards')) }; document.querySelector('#resourcesDialog').close(); render(); };
 document.querySelectorAll('.month-arrow').forEach(button => button.onclick = () => { const d = new Date(state.month + '-01'); d.setMonth(d.getMonth() + Number(button.dataset.shift)); loadMonth(d.toISOString().slice(0, 7)); render(); });
 document.querySelector('#expenseForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); const values = { description: String(f.get('description') || '').trim(), amount: parseAmount(f.get('amount')), owner: f.get('owner'), month: state.month }; const existing = state.expenses.find(x => x.id === editingExpenseId); if (existing) Object.assign(existing, values); else state.expenses.push({ id: crypto.randomUUID(), ...values }); editingExpenseId = null; document.querySelector('#expenseDialog').close(); render(); };
 document.querySelector('#expensesList').onclick = e => { const editButton = e.target.closest('[data-edit-expense]'); const deleteButton = e.target.closest('[data-delete-expense]'); const id = (editButton || deleteButton)?.dataset.editExpense || (editButton || deleteButton)?.dataset.deleteExpense; if (!id) return; const item = state.expenses.find(x => x.id === id); if (!item) return; if (deleteButton) { if (confirm('למחוק את ההוצאה הזו?')) { state.expenses = state.expenses.filter(x => x.id !== id); render(); } return; } editingExpenseId = id; const form = document.querySelector('#expenseForm'); form.elements.namedItem('description').value = item.description || ''; form.elements.namedItem('amount').value = item.amount || ''; form.elements.namedItem('owner').value = item.owner || 'משותפת'; document.querySelector('#expenseDialogTitle').textContent = 'עריכת הוצאה'; document.querySelector('#expenseSubmit').textContent = 'שמירת שינוי'; document.querySelector('#expenseDialog').showModal(); };
-document.querySelector('#settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); state.myIncome = parseAmount(f.get('myIncome')); state.moriaIncome = parseAmount(f.get('moriaIncome')); document.querySelectorAll('.fixed-row [data-k]').forEach(input => { state.fixed[input.dataset.i][input.dataset.k] = input.dataset.k === 'amount' ? parseAmount(input.value) : input.value; }); document.querySelector('#settingsDialog').close(); render(); };
+document.querySelector('#settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); state.myIncome = parseAmount(f.get('myIncome')); state.moriaIncome = parseAmount(f.get('moriaIncome')); state.resources = { cash: parseAmount(f.get('cash')), giftCards: parseAmount(f.get('giftCards')) }; document.querySelectorAll('.fixed-row [data-k]').forEach(input => { state.fixed[input.dataset.i][input.dataset.k] = input.dataset.k === 'amount' ? parseAmount(input.value) : input.value; }); document.querySelector('#settingsDialog').close(); render(); };
 document.querySelector('#addFixedBtn').onclick = () => { state.fixed.push({ name: 'הוצאה חדשה', amount: 0, owner: 'משותפת', category: 'אחר' }); renderFixed(); };
 document.querySelector('#fixedSettings').onclick = e => { if (e.target.dataset.remove) { state.fixed.splice(Number(e.target.dataset.remove), 1); renderFixed(); } };
 document.querySelector('#historyList').onclick = e => { const button = e.target.closest('[data-month]'); if (!button) return; loadMonth(button.dataset.month); document.querySelector('#settingsDialog').close(); render(); };

@@ -10,6 +10,10 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="login-fixes.css" />
+  <style>
+    .side-bubble{position:fixed;left:16px;border:0;border-radius:50%;width:52px;height:52px;z-index:5;background:#fff;color:#0f766e;box-shadow:0 8px 24px #153c4430;font-size:22px;cursor:pointer}.event-bubble{bottom:86px}.resource-bubble{bottom:24px;background:#f6c85f;color:#17333a}.side-bubble:hover{transform:scale(1.05)}
+    .expense-actions{display:flex;align-items:center;gap:6px}.expense-action{border:0;background:transparent;border-radius:8px;padding:4px 7px;font-size:18px;line-height:1;cursor:pointer}.edit-expense{color:#0f766e}.delete-expense{color:#b42318}.expense-action:hover{background:#eef7f6}
+  </style>
 </head>
 <body>
   <section id="loginScreen" class="login-screen" aria-label="כניסה למערכת">
@@ -63,13 +67,15 @@
       </div>
     </section>
 
-    <section class="section-head"><h2>מה צפוי בקרוב</h2><button class="text-button" id="calendarBtn">סנכרון יומן</button></section>
+    <section class="section-head"><h2>מה צפוי בקרוב</h2><button class="text-button" id="addEventBtn">＋ אירוע חד־פעמי</button></section>
     <section id="events" class="events"></section>
 
     <section class="section-head"><h2>הוצאות אחרונות</h2><button class="text-button" id="allExpensesBtn">הכול</button></section>
     <section id="expensesList" class="list"></section>
 
     <button class="fab" id="addExpenseBtn">＋ הוצאה משתנה</button>
+  <button class="side-bubble event-bubble" id="sideAddEventBtn" type="button" aria-label="הוספת אירוע">＋</button>
+  <button class="side-bubble resource-bubble" id="resourcesBtn" type="button" aria-label="מזומן וגיפט קארד">💰</button>
   </main>
 
   <dialog id="expenseDialog"><form method="dialog" id="expenseForm">
@@ -78,6 +84,23 @@
     <label>סכום<input name="amount" required type="text" inputmode="decimal" placeholder="למשל 1,500" /></label>
     <label>מי שילם<select name="owner"><option>יצחק</option><option>מוריה</option><option>משותפת</option></select></label>
     <button class="primary" id="expenseSubmit" value="default">הוסף הוצאה</button>
+  </form></dialog>
+
+  <dialog id="eventDialog"><form method="dialog" id="eventForm">
+    <div class="dialog-head"><h2>אירוע חד־פעמי</h2><button value="cancel" class="close">×</button></div>
+    <p class="muted">האירוע יופיע בלוח הקרוב ולא יחזור אוטומטית בשנים הבאות.</p>
+    <label>שם האירוע<input name="title" required placeholder="למשל: גיוס של נועה" /></label>
+    <label>תאריך<input name="date" required type="date" /></label>
+    <label>סכום שכדאי לשמור<input name="cost" type="text" inputmode="decimal" placeholder="אופציונלי, למשל 1,000" /></label>
+    <button class="primary" value="default">הוסף ללוח</button>
+  </form></dialog>
+
+  <dialog id="resourcesDialog"><form method="dialog" id="resourcesForm">
+    <div class="dialog-head"><h2>כסף זמין</h2><button value="cancel" class="close">×</button></div>
+    <p class="muted">הנתונים האלה מוצגים בבועה הצפה ונשמרים בהגדרות משק הבית.</p>
+    <label>מזומן שיש ברשותנו<input name="cash" type="text" inputmode="decimal" placeholder="למשל 1,500" /></label>
+    <label>שווי גיפט קארד<input name="giftCards" type="text" inputmode="decimal" placeholder="למשל 500" /></label>
+    <button class="primary" value="default">שמירת כסף זמין</button>
   </form></dialog>
 
   <dialog id="settingsDialog"><form method="dialog" id="settingsForm">
@@ -89,6 +112,9 @@
     <button type="button" class="secondary" id="addFixedBtn">＋ הוצאה קבועה</button>
     <h3>שיתוף משק הבית</h3>
     <label>קוד הזמנה למוריה<input id="inviteCode" readonly placeholder="יתווסף לאחר התחברות" /></label>
+    <h3>כסף זמין</h3>
+    <label>מזומן<input name="cash" type="text" inputmode="decimal" placeholder="למשל 1,500" /></label>
+    <label>גיפט קארד<input name="giftCards" type="text" inputmode="decimal" placeholder="למשל 500" /></label>
     <button class="primary" value="default">שמירת הגדרות</button>
     <h3>חודשים קודמים</h3>
     <div id="historyList" class="history-list"></div>
@@ -104,6 +130,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="cloud.js?v=calendar1"></script>
-  <script src="app.js?v=4263106"></script>
+  <script src="app.js?v=annual-events1"></script>
 </body>
 </html>
