@@ -75,7 +75,7 @@
   <dialog id="expenseDialog"><form method="dialog" id="expenseForm">
     <div class="dialog-head"><h2>הוצאה משתנה</h2><button value="cancel" class="close">×</button></div>
     <label>תיאור<input name="description" required placeholder="למשל: סופר" /></label>
-    <label>סכום<input name="amount" required type="number" min="1" step="1" placeholder="₪" /></label>
+    <label>סכום<input name="amount" required type="text" inputmode="decimal" placeholder="למשל 1,500" /></label>
     <label>קטגוריה<select name="category"><option>מזון</option><option>דיור</option><option>חשבונות</option><option>רכב</option><option>בילויים</option><option>קניות</option><option>בריאות</option><option>מנויים</option><option>הלוואות</option><option>אחר</option></select></label>
     <label>מי שילם<select name="owner"><option>יצחק</option><option>מוריה</option><option>משותפת</option></select></label>
     <button class="primary" value="default">הוסף הוצאה</button>
@@ -84,8 +84,8 @@
   <dialog id="settingsDialog"><form method="dialog" id="settingsForm">
     <div class="dialog-head"><h2>הגדרות חודשיות</h2><button value="cancel" class="close">×</button></div>
     <p class="muted">הסכומים נשמרים לכל חודש. ניתן לשנות אותם בכל עת.</p>
-    <label>המשכורת של יצחק<input name="myIncome" type="number" min="0" /></label>
-    <label>המשכורת של מוריה<input name="moriaIncome" type="number" min="0" /></label>
+    <label>המשכורת של יצחק<input name="myIncome" type="text" inputmode="decimal" placeholder="למשל 9,000" /></label>
+    <label>המשכורת של מוריה<input name="moriaIncome" type="text" inputmode="decimal" placeholder="למשל 8,500" /></label>
     <h3>הוצאות קבועות</h3><div id="fixedSettings"></div>
     <button type="button" class="secondary" id="addFixedBtn">＋ הוצאה קבועה</button>
     <h3>שיתוף משק הבית</h3>
