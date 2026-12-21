@@ -1,6 +1,6 @@
 const key = 'household-budget-v1';
-const categories = { מזון: '🍎', דיור: '🏠', חשבונות: '💡', רכב: '🚗', בילויים: '🎬', קניות: '🛍️', בריאות: '💊', מנויים: '📱', הלוואות: '💳', אחר: '📌' };
-const categoryColors = { מזון: '#f59e0b', דיור: '#0f766e', חשבונות: '#38bdf8', רכב: '#8b5cf6', בילויים: '#ec4899', קניות: '#f97316', בריאות: '#22c55e', מנויים: '#6366f1', הלוואות: '#14b8a6', אחר: '#94a3b8' };
+const categories = { מזון: '🍎', דיור: '🏠', חשבונות: '💡', רכב: '🚗', בילויים: '🎬', קניות: '🛍️', בריאות: '💊', מנויים: '📱', הלוואות: '💳', מעון: '👶', ביטוחים: '🛡️', אחר: '📌' };
+const categoryColors = { מזון: '#f59e0b', דיור: '#0f766e', חשבונות: '#38bdf8', רכב: '#8b5cf6', בילויים: '#ec4899', קניות: '#f97316', בריאות: '#22c55e', מנויים: '#6366f1', הלוואות: '#14b8a6', מעון: '#f43f5e', ביטוחים: '#64748b', אחר: '#94a3b8' };
 const defaults = {
   month: new Date().toISOString().slice(0, 7), myIncome: 9000, moriaIncome: 8500,
   fixed: [{ name: 'שכירות', amount: 4500, owner: 'משותפת', category: 'דיור' }, { name: 'חשמל ומים', amount: 450, owner: 'משותפת', category: 'חשבונות' }, { name: 'מנויים', amount: 180, owner: 'יצחק', category: 'מנויים' }],
@@ -69,7 +69,19 @@ document.querySelector('#addExpenseBtn').onclick = () => document.querySelector(
 document.querySelector('#settingsBtn')?.addEventListener('click', openSettings);
 document.querySelector('#authBtn').onclick = async () => { if (cloud?.getUser()) await cloud.signOut(); else if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר לענן, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 document.querySelector('#loginGoogleBtn').onclick = async () => { cloud?.setRememberDevice(document.querySelector('#rememberDevice').checked); if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
-document.querySelector('#calendarBtn').onclick = () => alert('חיבור Google Calendar יתווסף בשלב הבא.');
+document.querySelector('#calendarBtn').onclick = async () => {
+  if (!cloud?.getUser()) { alert('יש להתחבר באמצעות Google לפני סנכרון היומן.'); return; }
+  try {
+    const calendarEvents = await cloud.getCalendarEvents();
+    state.events = [...state.events.filter(x => x.source !== 'calendar'), ...calendarEvents];
+    save();
+    render();
+    alert(`סונכרנו ${calendarEvents.length} אירועים קרובים מהיומן.`);
+  } catch (error) {
+    if (error?.code === 'CALENDAR_SCOPE_REQUIRED') await cloud.signIn({ calendar: true });
+    else alert('סנכרון היומן נכשל: ' + (error?.message || 'שגיאה לא ידועה'));
+  }
+};
 document.querySelectorAll('.month-arrow').forEach(button => button.onclick = () => { const d = new Date(state.month + '-01'); d.setMonth(d.getMonth() + Number(button.dataset.shift)); loadMonth(d.toISOString().slice(0, 7)); render(); });
 document.querySelector('#expenseForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); state.expenses.push({ description: f.get('description'), amount: parseAmount(f.get('amount')), category: f.get('category'), owner: f.get('owner'), month: state.month }); e.target.reset(); document.querySelector('#expenseDialog').close(); render(); };
 document.querySelector('#settingsForm').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); state.myIncome = parseAmount(f.get('myIncome')); state.moriaIncome = parseAmount(f.get('moriaIncome')); document.querySelectorAll('.fixed-row [data-k]').forEach(input => { state.fixed[input.dataset.i][input.dataset.k] = input.dataset.k === 'amount' ? parseAmount(input.value) : input.value; }); document.querySelector('#settingsDialog').close(); render(); };

@@ -55,8 +55,22 @@
     return data || null;
   }
 
-  async function signIn() {
-    return client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href } });
+  async function signIn(options = {}) {
+    const calendarOptions = options.calendar ? { scopes: 'https://www.googleapis.com/auth/calendar.readonly', queryParams: { access_type: 'offline', prompt: 'consent' } } : {};
+    return client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href, ...calendarOptions } });
+  }
+
+  async function getCalendarEvents() {
+    if (!client || !user) throw new Error('יש להתחבר באמצעות Google לפני סנכרון היומן.');
+    const { data } = await client.auth.getSession();
+    const token = data.session?.provider_token || localStorage.getItem('household-google-provider-token');
+    if (!token) { const error = new Error('נדרש אישור גישה ליומן Google.'); error.code = 'CALENDAR_SCOPE_REQUIRED'; throw error; }
+    const timeMax = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
+    const params = new URLSearchParams({ timeMin: new Date().toISOString(), timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: '50' });
+    const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) { const error = new Error('נדרש אישור גישה ליומן Google.'); error.code = 'CALENDAR_SCOPE_REQUIRED'; throw error; }
+    const payload = await response.json();
+    return (payload.items || []).filter(item => item.status !== 'cancelled').map(item => ({ id: `calendar:${item.id}`, title: item.summary || 'אירוע ביומן', date: (item.start?.date || item.start?.dateTime || '').slice(0, 10), cost: 0, source: 'calendar' })).filter(item => item.date);
   }
 
   function setRememberDevice(value) { localStorage.setItem(rememberKey, value ? 'true' : 'false'); }
@@ -76,5 +90,5 @@
     if (error) console.warn('Cloud save failed', error);
   }
 
-  window.householdCloud = { enabled: ready, init, signIn, signOut, load, save, createHousehold, joinHousehold, getHouseholdInfo, setRememberDevice, hasMembership: () => Boolean(householdId), getUser: () => user };
+  window.householdCloud = { enabled: ready, init, signIn, signOut, load, save, createHousehold, joinHousehold, getHouseholdInfo, getCalendarEvents, setRememberDevice, hasMembership: () => Boolean(householdId), getUser: () => user };
 })();
