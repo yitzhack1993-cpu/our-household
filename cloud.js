@@ -12,10 +12,12 @@
     const { data } = await client.auth.getSession();
     user = data.session?.user || null;
     if (user) await ensureMembership();
-    client.auth.onAuthStateChange(async (_event, session) => {
+    client.auth.onAuthStateChange((_event, session) => {
       user = session?.user || null;
-      if (user) await ensureMembership();
-      window.dispatchEvent(new CustomEvent('household-auth-changed'));
+      setTimeout(async () => {
+        if (user) await ensureMembership();
+        window.dispatchEvent(new CustomEvent('household-auth-changed'));
+      }, 0);
     });
     return { enabled: true, user };
   }
