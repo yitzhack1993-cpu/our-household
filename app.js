@@ -7,9 +7,16 @@ const defaults = {
   expenses: [], events: [{ title: 'יום הולדת במשפחה', date: '2026-12-27', cost: 350 }, { title: 'Black Friday', date: '2026-11-27', cost: 800 }], monthData: {}
 };
 let state = JSON.parse(localStorage.getItem(key) || 'null') || defaults;
-state.fixed = (state.fixed || []).map(x => ({ ...x, category: x.category || 'אחר', owner: x.owner === 'שלי' ? 'יצחק' : x.owner }));
-state.expenses = (state.expenses || []).map(x => ({ ...x, owner: x.owner === 'שלי' ? 'יצחק' : x.owner }));
-state.monthData = state.monthData || {};
+function normalizeState(value) {
+  const next = value && typeof value === 'object' ? value : {};
+  state = { ...structuredClone(defaults), ...next };
+  state.fixed = (Array.isArray(next.fixed) ? next.fixed : defaults.fixed).map(x => ({ ...x, category: x.category || 'אחר', owner: x.owner === 'שלי' ? 'יצחק' : (x.owner || 'משותפת') }));
+  state.expenses = (Array.isArray(next.expenses) ? next.expenses : []).map(x => ({ ...x, owner: x.owner === 'שלי' ? 'יצחק' : (x.owner || 'משותפת') }));
+  state.events = Array.isArray(next.events) ? next.events : structuredClone(defaults.events);
+  state.monthData = next.monthData && typeof next.monthData === 'object' ? next.monthData : {};
+  return state;
+}
+normalizeState(state);
 const cloud = window.householdCloud;
 const money = n => '₪' + Math.round(Number(n || 0)).toLocaleString('he-IL');
 const monthName = month => new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' }).format(new Date(month + '-01'));
@@ -69,10 +76,10 @@ document.querySelector('#addFixedBtn').onclick = () => { state.fixed.push({ name
 document.querySelector('#fixedSettings').onclick = e => { if (e.target.dataset.remove) { state.fixed.splice(Number(e.target.dataset.remove), 1); renderFixed(); } };
 document.querySelector('#historyList').onclick = e => { const button = e.target.closest('[data-month]'); if (!button) return; loadMonth(button.dataset.month); document.querySelector('#settingsDialog').close(); render(); };
 document.querySelector('#createHouseholdBtn').onclick = async () => { try { await cloud.createHousehold(document.querySelector('#householdForm').displayName.value); document.querySelector('#householdDialog').close(); render(); } catch (err) { alert('לא ניתן ליצור משק בית: ' + err.message); } };
-document.querySelector('#joinHouseholdBtn').onclick = async () => { try { const f = document.querySelector('#householdForm'); await cloud.joinHousehold(f.inviteCode.value, f.displayName.value); const remote = await cloud.load(); if (remote) state = remote; document.querySelector('#householdDialog').close(); render(); } catch (err) { alert('קוד ההזמנה אינו תקין או שההצטרפות נכשלה.'); } };
+document.querySelector('#joinHouseholdBtn').onclick = async () => { try { const f = document.querySelector('#householdForm'); await cloud.joinHousehold(f.inviteCode.value, f.displayName.value); const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#householdDialog').close(); render(); } catch (err) { alert('קוד ההזמנה אינו תקין או שההצטרפות נכשלה.'); } };
 const loginScreen = document.querySelector('#loginScreen'); const appShell = document.querySelector('#appShell');
 function showApp() { loginScreen.hidden = true; loginScreen.style.display = 'none'; appShell.hidden = false; appShell.style.display = 'block'; window.scrollTo({ top: 0, behavior: 'instant' }); }
 function showLogin() { loginScreen.hidden = false; loginScreen.style.display = 'grid'; appShell.hidden = true; appShell.style.display = 'none'; window.scrollTo({ top: 0, behavior: 'instant' }); }
-async function bootstrap() { showLogin(); if (cloud?.enabled) { const result = await cloud.init(); if (result.user) { const remote = await cloud.load(); if (remote) state = remote; document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } } }
-window.addEventListener('household-auth-changed', async () => { if (cloud.getUser()) { const remote = await cloud.load(); if (remote) state = remote; document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } else showLogin(); });
+async function bootstrap() { showLogin(); if (cloud?.enabled) { const result = await cloud.init(); if (result.user) { const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } } }
+window.addEventListener('household-auth-changed', async () => { if (cloud.getUser()) { const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } else showLogin(); });
 bootstrap();
