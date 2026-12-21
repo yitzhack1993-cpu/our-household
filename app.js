@@ -76,7 +76,22 @@ document.querySelector('#addFixedBtn').onclick = () => { state.fixed.push({ name
 document.querySelector('#fixedSettings').onclick = e => { if (e.target.dataset.remove) { state.fixed.splice(Number(e.target.dataset.remove), 1); renderFixed(); } };
 document.querySelector('#historyList').onclick = e => { const button = e.target.closest('[data-month]'); if (!button) return; loadMonth(button.dataset.month); document.querySelector('#settingsDialog').close(); render(); };
 document.querySelector('#createHouseholdBtn').onclick = async () => { try { await cloud.createHousehold(document.querySelector('#householdForm').displayName.value); document.querySelector('#householdDialog').close(); render(); } catch (err) { alert('לא ניתן ליצור משק בית: ' + err.message); } };
-document.querySelector('#joinHouseholdBtn').onclick = async () => { try { const f = document.querySelector('#householdForm'); await cloud.joinHousehold(f.inviteCode.value, f.displayName.value); const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#householdDialog').close(); render(); } catch (err) { alert('קוד ההזמנה אינו תקין או שההצטרפות נכשלה.'); } };
+document.querySelector('#joinHouseholdBtn').onclick = async () => {
+  try {
+    if (!cloud?.getUser()) throw new Error('יש להתחבר באמצעות Google לפני ההצטרפות.');
+    const f = document.querySelector('#householdForm');
+    const code = String(f.inviteCode.value || '').trim().toUpperCase();
+    if (!code) throw new Error('יש להזין קוד הזמנה.');
+    await cloud.joinHousehold(code, f.displayName.value);
+    const remote = await cloud.load();
+    if (remote) normalizeState(remote);
+    document.querySelector('#householdDialog').close();
+    render();
+  } catch (err) {
+    const message = err?.message || 'ההצטרפות נכשלה.';
+    alert('ההצטרפות נכשלה: ' + message);
+  }
+};
 const loginScreen = document.querySelector('#loginScreen'); const appShell = document.querySelector('#appShell');
 function showApp() { loginScreen.hidden = true; loginScreen.style.display = 'none'; appShell.hidden = false; appShell.style.display = 'block'; window.scrollTo({ top: 0, behavior: 'instant' }); }
 function showLogin() { loginScreen.hidden = false; loginScreen.style.display = 'grid'; appShell.hidden = true; appShell.style.display = 'none'; window.scrollTo({ top: 0, behavior: 'instant' }); }
