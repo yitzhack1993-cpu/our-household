@@ -38,8 +38,27 @@ function render() {
   const items = state.expenses.filter(x => x.month === state.month).slice().reverse().slice(0, 5); document.querySelector('#expensesList').innerHTML = items.length ? items.map(x => `<article class="expense"><div><b>${categories[x.category] || '📌'} ${x.description}</b><small>${x.owner} · ${x.category || 'אחר'}</small></div><span class="amount">-${money(x.amount)}</span></article>`).join('') : '<div class="empty">עדיין לא הוזנו הוצאות משתנות</div>';
   renderChart(); save();
 }
-async function openSettings() { const dialog = document.querySelector('#settingsDialog'); const f = document.querySelector('#settingsForm'); f.myIncome.value = state.myIncome; f.moriaIncome.value = state.moriaIncome; renderFixed(); renderHistory(); if (!dialog.open) dialog.showModal(); try { const info = await cloud?.getHouseholdInfo(); document.querySelector('#inviteCode').value = info?.invite_code || 'לא מחובר לענן'; } catch (error) { document.querySelector('#inviteCode').value = 'לא מחובר לענן'; } }
-document.querySelector('#addExpenseBtn').onclick = () => document.querySelector('#expenseDialog').showModal(); document.querySelector('#settingsBtn').onclick = openSettings;
+async function openSettings(event) {
+  event?.preventDefault();
+  const dialog = document.querySelector('#settingsDialog');
+  const form = document.querySelector('#settingsForm');
+  if (!dialog || !form) return;
+  const myIncome = form.elements.namedItem('myIncome');
+  const moriaIncome = form.elements.namedItem('moriaIncome');
+  if (myIncome) myIncome.value = state.myIncome;
+  if (moriaIncome) moriaIncome.value = state.moriaIncome;
+  renderFixed();
+  renderHistory();
+  if (!dialog.open) dialog.showModal();
+  try {
+    const info = await cloud?.getHouseholdInfo();
+    document.querySelector('#inviteCode').value = info?.invite_code || 'לא מחובר לענן';
+  } catch (error) {
+    document.querySelector('#inviteCode').value = 'לא מחובר לענן';
+  }
+}
+document.querySelector('#addExpenseBtn').onclick = () => document.querySelector('#expenseDialog').showModal();
+document.querySelector('#settingsBtn')?.addEventListener('click', openSettings);
 document.querySelector('#authBtn').onclick = async () => { if (cloud?.getUser()) await cloud.signOut(); else if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר לענן, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 document.querySelector('#loginGoogleBtn').onclick = async () => { cloud?.setRememberDevice(document.querySelector('#rememberDevice').checked); if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 document.querySelector('#calendarBtn').onclick = () => alert('חיבור Google Calendar יתווסף בשלב הבא.');
