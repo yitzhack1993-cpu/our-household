@@ -35,7 +35,7 @@
     householdId = data?.household_id || null;
   }
 
-  async function createHousehold(displayName) {
+  async function createHousehold(displayName, householdName) {
     const { data, error } = await client.rpc('create_household_for_user', { display_name: displayName || user?.user_metadata?.full_name || 'יצחק' });
     if (error) throw error;
     householdId = data;

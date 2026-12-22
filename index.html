@@ -24,7 +24,7 @@
       <div class="brand-mark">₪</div>
       <p class="login-kicker">משפחה • תכנון • שקט</p>
       <h1>ניהול כלכלי</h1>
-      <p class="login-subtitle">משפחת אפרגן</p>
+      <p class="login-subtitle">הבית שלכם</p>
       <p class="login-description">כל ההכנסות, ההוצאות והתכנונים של הבית במקום אחד.</p>
       <button id="loginGoogleBtn" class="google-login" type="button">
         <span class="google-icon">G</span>
@@ -37,7 +37,7 @@
 
   <main id="appShell" class="shell" hidden>
     <header class="topbar">
-      <div><p class="eyebrow">משק הבית</p><h1>הבית שלנו</h1></div>
+      <div><p class="eyebrow">משק הבית</p><h1 id="householdNameTitle">הבית שלנו</h1></div>
       <div><button type="button" class="icon-button" id="settingsBtn" aria-label="הגדרות">⚙️</button><button type="button" class="text-button" id="authBtn">התחברות</button></div>
     </header>
 
@@ -56,8 +56,8 @@
     <section class="grid-cards">
       <article class="stat-card"><span>קבועות</span><strong id="fixedTotal">₪0</strong></article>
       <article class="stat-card"><span>משתנות</span><strong id="variableTotal">₪0</strong></article>
-      <article class="stat-card"><span>יצחק</span><strong id="myTotal">₪0</strong></article>
-      <article class="stat-card"><span>של מוריה</span><strong id="moriaTotal">₪0</strong></article>
+      <article class="stat-card"><span id="myNameLabel">אישי</span><strong id="myTotal">₪0</strong></article>
+      <article class="stat-card"><span id="partnerNameLabel">בן/בת הזוג</span><strong id="moriaTotal">₪0</strong></article>
     </section>
 
     <section class="chart-card">
@@ -83,7 +83,7 @@
     <div class="dialog-head"><h2 id="expenseDialogTitle">הוצאה משתנה</h2><button value="cancel" class="close">×</button></div>
     <label>תיאור<input name="description" required placeholder="למשל: סופר" /></label>
     <label>סכום<input name="amount" required type="text" inputmode="decimal" placeholder="למשל 1,500" /></label>
-    <label>מי שילם<select name="owner"><option>יצחק</option><option>מוריה</option><option>משותפת</option></select></label>
+    <label>מי שילם<select name="owner" id="expenseOwner"><option>אישי</option><option>בן/בת הזוג</option><option>משותפת</option></select></label>
     <button class="primary" id="expenseSubmit" value="default">הוסף הוצאה</button>
   </form></dialog>
 
@@ -107,12 +107,12 @@
   <dialog id="settingsDialog"><form method="dialog" id="settingsForm">
     <div class="dialog-head"><h2>הגדרות חודשיות</h2><button value="cancel" class="close">×</button></div>
     <p class="muted">הסכומים נשמרים לכל חודש. ניתן לשנות אותם בכל עת.</p>
-    <label>המשכורת של יצחק<input name="myIncome" type="text" inputmode="decimal" placeholder="למשל 9,000" /></label>
-    <label>המשכורת של מוריה<input name="moriaIncome" type="text" inputmode="decimal" placeholder="למשל 8,500" /></label>
+    <label id="myIncomeLabel">ההכנסה שלי<input name="myIncome" type="text" inputmode="decimal" placeholder="למשל 9,000" /></label>
+    <label id="partnerIncomeLabel">ההכנסה של בן/בת הזוג<input name="moriaIncome" type="text" inputmode="decimal" placeholder="למשל 8,500" /></label>
     <h3>הוצאות קבועות</h3><div id="fixedSettings"></div>
     <button type="button" class="secondary" id="addFixedBtn">＋ הוצאה קבועה</button>
     <h3>שיתוף משק הבית</h3>
-    <label>קוד הזמנה למוריה<input id="inviteCode" readonly placeholder="יתווסף לאחר התחברות" /></label>
+    <label>קוד הזמנה לבן/בת הזוג<input id="inviteCode" readonly placeholder="יתווסף לאחר התחברות" /></label>
     <h3>כסף זמין</h3>
     <label>מזומן<input name="cash" type="text" inputmode="decimal" placeholder="למשל 1,500" /></label>
     <div id="giftCardsSettings" class="gift-cards-list"></div><button type="button" class="secondary" id="addGiftCardSettings">＋ גיפט קארד</button>
@@ -123,7 +123,9 @@
   <dialog id="householdDialog"><form method="dialog" id="householdForm">
     <div class="dialog-head"><h2>הצטרפות למשק הבית</h2></div>
     <p class="muted">כדי ששני החשבונות יראו את אותם הנתונים, צריך ליצור משק בית או להצטרף באמצעות קוד הזמנה.</p>
-    <label>השם שלך<input name="displayName" placeholder="יצחק או מוריה" required /></label>
+    <label>שם המשפחה / משק הבית<input name="householdName" placeholder="למשל: משפחת נחום" /></label>
+    <label>השם שלך<input name="displayName" placeholder="למשל: שרית" required /></label>
+    <label>שם בן/בת הזוג<input name="partnerName" placeholder="אופציונלי, למשל: דודי" /></label>
     <button type="button" class="primary" id="createHouseholdBtn">צור משק בית חדש</button>
     <label>קוד הזמנה<input name="inviteCode" placeholder="לדוגמה: A1B2C3D4" /></label>
     <button type="button" class="secondary" id="joinHouseholdBtn">הצטרף עם קוד</button>
@@ -131,6 +133,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="cloud.js?v=calendar1"></script>
-  <script src="app.js?v=annual-events1"></script>
+  <script src="app.js?v=generic-households1"></script>
 </body>
 </html>
