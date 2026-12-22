@@ -106,6 +106,7 @@ document.querySelector('#settingsBtn')?.addEventListener('click', openSettings);
 document.querySelector('#authBtn').onclick = async () => { if (cloud?.getUser()) await cloud.signOut(); else if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר לענן, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 document.querySelector('#loginGoogleBtn').onclick = async () => { cloud?.setRememberDevice(document.querySelector('#rememberDevice').checked); if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 const openEventDialog = () => { const form = document.querySelector('#eventForm'); form.reset(); form.elements.namedItem('date').value = isoDate(new Date()); document.querySelector('#eventDialog').showModal(); };
+document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', e => { e.preventDefault(); button.closest('dialog').close(); }));
 document.querySelector('#addEventBtn').onclick = openEventDialog;
 document.querySelector('#sideAddEventBtn').onclick = openEventDialog;
 document.querySelector('#resourcesBtn').onclick = () => { const form = document.querySelector('#resourcesForm'); form.elements.namedItem('cash').value = state.resources.cash; renderGiftCards('giftCardsResources'); document.querySelector('#resourcesDialog').showModal(); };
