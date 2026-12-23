@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="login-fixes.css" />
   <style>
     .side-bubble{position:fixed;left:16px;border:0;border-radius:50%;width:52px;height:52px;z-index:5;background:#fff;color:#0f766e;box-shadow:0 8px 24px #153c4430;font-size:22px;cursor:pointer}.event-bubble{bottom:86px}.resource-bubble{bottom:24px;background:#f6c85f;color:#17333a}.side-bubble:hover{transform:scale(1.05)}
+    .notification-badge{position:absolute;transform:translate(8px,-8px);background:#e85d75;color:#fff;border-radius:999px;font:700 11px/18px Arial;width:18px;height:18px}.notification-preview{margin:12px 0 16px}.notification-card{border-radius:18px;padding:16px;color:#17333a;border:1px solid #d6e4e2;background:#f6fbfa;box-shadow:0 8px 20px #153c4412}.notification-card.positive{border-right:5px solid #27a87d}.notification-card.reminder{border-right:5px solid #f0ad4e}.notification-card.event{border-right:5px solid #8b7cf6}.notification-card-head,.notification-settings-row{display:flex;justify-content:space-between;gap:12px;align-items:center}.notification-card-head{font-size:12px;color:#54706e;margin-bottom:12px}.notification-card b{display:block;font-size:17px;margin-bottom:7px}.notification-card p{margin:0 0 10px;line-height:1.6}.notification-card strong{font-size:14px}.notification-empty{padding:24px;text-align:center;border-radius:16px;background:#f3f8f7;color:#54706e}.notification-settings-row{padding:13px 0;border-top:1px solid #e4eeec;border-bottom:1px solid #e4eeec;margin-bottom:14px}.notification-settings-row small{display:block;color:#77908d;margin-top:4px}.notification-time{font-size:22px;font-weight:800;color:#0f766e}.notification-status{text-align:center;margin:10px 0 0;min-height:20px}
     .expense-actions{display:flex;align-items:center;gap:6px}.expense-action{border:0;background:transparent;border-radius:8px;padding:4px 7px;font-size:18px;line-height:1;cursor:pointer}.edit-expense{color:#0f766e}.delete-expense{color:#b42318}.expense-action:hover{background:#eef7f6}
     .gift-card-row{display:grid;grid-template-columns:1fr 100px 34px;gap:7px;margin:8px 0}.gift-card-row input{margin:0}
   </style>
@@ -38,7 +39,7 @@
   <main id="appShell" class="shell" hidden>
     <header class="topbar">
       <div><p class="eyebrow">משק הבית</p><h1 id="householdNameTitle">הבית שלנו</h1></div>
-      <div><button type="button" class="icon-button" id="settingsBtn" aria-label="הגדרות">⚙️</button><button type="button" class="text-button" id="authBtn">התחברות</button></div>
+      <div><button type="button" class="icon-button" id="notificationsBtn" aria-label="התראות">🔔<span id="notificationBadge" class="notification-badge" hidden>1</span></button><button type="button" class="icon-button" id="settingsBtn" aria-label="הגדרות">⚙️</button><button type="button" class="text-button" id="authBtn">התחברות</button></div>
     </header>
 
     <section class="month-row">
@@ -119,6 +120,14 @@
     <button class="primary" value="default">שמירת הגדרות</button>
     <h3>חודשים קודמים</h3>
     <div id="historyList" class="history-list"></div>
+  </form></dialog>
+  <dialog id="notificationsDialog"><form method="dialog" id="notificationsForm">
+    <div class="dialog-head"><h2>התראות אכפתיות</h2><button value="cancel" class="close">×</button></div>
+    <p class="muted">המערכת בודקת בכל יום בשעה 10:00 אם יש סיבה לשלוח הודעה. היא לא תציף אתכם — רק הודעה אחת שימושית לפי הצורך.</p>
+    <div id="notificationPreview" class="notification-preview"></div>
+    <div class="notification-settings-row"><span><b>שעת בדיקה קבועה</b><small>10:00 בבוקר</small></span><span class="notification-time">10:00</span></div>
+    <button type="button" class="primary" id="enableNotificationsBtn">הפעלת התראות במכשיר</button>
+    <p id="notificationStatus" class="muted notification-status"></p>
   </form></dialog>
   <dialog id="householdDialog"><form method="dialog" id="householdForm">
     <div class="dialog-head"><h2>הצטרפות למשק הבית</h2></div>

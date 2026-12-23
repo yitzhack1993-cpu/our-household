@@ -12,7 +12,7 @@ function normalizeState(value) {
   const next = value && typeof value === 'object' ? value : {};
   state = { ...structuredClone(defaults), ...next };
   state.fixed = (Array.isArray(next.fixed) ? next.fixed : defaults.fixed).map(x => ({ ...x, category: x.category || 'אחר', owner: x.owner === 'שלי' ? 'יצחק' : (x.owner || 'משותפת') }));
-  state.expenses = (Array.isArray(next.expenses) ? next.expenses : []).map(x => ({ id: x.id || crypto.randomUUID(), ...x, owner: x.owner === 'שלי' ? 'יצחק' : (x.owner || 'משותפת') }));
+  state.expenses = (Array.isArray(next.expenses) ? next.expenses : []).map(x => ({ id: x.id || crypto.randomUUID(), ...x, date: x.date || null, owner: x.owner === 'שלי' ? 'יצחק' : (x.owner || 'משותפת') }));
   state.events = (Array.isArray(next.events) ? next.events : []).filter(x => x.source !== 'calendar' && !String(x.date || '').endsWith('-12-27')).map(x => ({ id: x.id || crypto.randomUUID(), ...x }));
   state.annualEvents = Array.isArray(next.annualEvents) ? next.annualEvents : [];
   const savedGiftCards = next.resources?.giftCards;
@@ -53,6 +53,39 @@ function snapshotCurrentMonth() { state.monthData[state.month] = { myIncome: sta
 function save() { snapshotCurrentMonth(); localStorage.setItem(key, JSON.stringify(state)); if (cloud?.enabled) cloud.save(state); }
 function loadMonth(month) { snapshotCurrentMonth(); const saved = state.monthData[month]; if (saved) { state.myIncome = saved.myIncome; state.moriaIncome = saved.moriaIncome; state.fixed = structuredClone(saved.fixed); } state.month = month; }
 function totals() { const fixed = state.fixed.reduce((s, x) => s + parseAmount(x.amount), 0); const variable = state.expenses.filter(x => x.month === state.month).reduce((s, x) => s + parseAmount(x.amount), 0); const income = parseAmount(state.myIncome) + parseAmount(state.moriaIncome); return { fixed, variable, income, total: fixed + variable, remaining: income - fixed - variable }; }
+function notificationCandidate() {
+  const now = new Date();
+  const variable = state.expenses.filter(x => x.month === state.month && x.date);
+  const recentDates = new Set(variable.filter(x => { const diff = (now - new Date(`${x.date}T00:00:00`)) / 86400000; return diff >= 0 && diff <= 7; }).map(x => x.date));
+  const lastExpense = variable.map(x => x.date).sort().pop();
+  const daysSince = lastExpense ? Math.max(0, Math.floor((new Date(`${isoDate(now)}T00:00:00`) - new Date(`${lastExpense}T00:00:00`)) / 86400000)) : now.getDate();
+  const nextEvent = upcomingEvents().find(x => { const diff = Math.ceil((new Date(`${x.date}T00:00:00`) - new Date(`${isoDate(now)}T00:00:00`)) / 86400000); return diff >= 0 && diff <= 10; });
+  const remaining = totals().remaining;
+  if (nextEvent) return { type: 'event', title: `מתקרב ${nextEvent.title} 🎂`, body: 'כדאי להיערך מראש כדי שההוצאה לא תפתיע אתכם.', amount: `הסכום הפנוי החודש: ${money(remaining)}` };
+  if (recentDates.size >= 5) return { type: 'reminder', title: 'תזכורת קטנה עם דאגה 💛', body: 'היו הוצאות ברוב הימים האחרונים. היום אפשר לעצור רגע ולבדוק אם באמת צריך להוציא.', amount: `הסכום הפנוי שלכם: ${money(remaining)}` };
+  if (daysSince >= 3) return { type: 'positive', title: `כל הכבוד, ${state.profile.me} ומוריה 🌿`, body: `עברו ${daysSince} ימים בלי הוצאה משתנה — אתם מתקדמים יפה ושומרים על הכיוון.`, amount: `נשאר לכם החודש: ${money(remaining)}` };
+  return null;
+}
+function notificationKey() { return `household-notification-${state.month}-${isoDate(new Date())}`; }
+function renderNotificationPreview() {
+  const candidate = notificationCandidate(); const preview = document.querySelector('#notificationPreview'); const badge = document.querySelector('#notificationBadge');
+  if (!preview) return;
+  preview.innerHTML = candidate ? `<div class="notification-card ${candidate.type}"><div class="notification-card-head"><span>₪ ניהול כלכלי</span><small>היום · 10:00</small></div><b>${candidate.title}</b><p>${candidate.body}</p><strong>${candidate.amount}</strong></div>` : '<div class="notification-empty">אין כרגע התראה שצריך לשלוח. זה סימן טוב 🌿</div>';
+  if (badge) badge.hidden = !candidate;
+}
+function maybeSendNotification() {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (new Date().getHours() < 10) return;
+  const candidate = notificationCandidate();
+  if (!candidate || localStorage.getItem(notificationKey()) === candidate.title) return;
+  new Notification('ניהול כלכלי', { body: `${candidate.title}\n${candidate.body}\n${candidate.amount}`, icon: 'app-icon-v2.png', tag: 'household-budget-daily' });
+  localStorage.setItem(notificationKey(), candidate.title);
+}
+function scheduleNotifications() {
+  renderNotificationPreview(); maybeSendNotification();
+  const now = new Date(); const next = new Date(now); next.setHours(10, 0, 0, 0); if (next <= now) next.setDate(next.getDate() + 1);
+  window.setTimeout(() => { maybeSendNotification(); scheduleNotifications(); }, Math.max(1000, next - now));
+}
 function renderChart() {
   const sums = {};
   state.fixed.forEach(x => { sums[x.category || 'אחר'] = (sums[x.category || 'אחר'] || 0) + parseAmount(x.amount); });
@@ -77,7 +110,7 @@ function render() {
   document.querySelector('#myTotal').textContent = money(state.expenses.filter(x => x.month === state.month && x.owner === state.profile.me).reduce((s, x) => s + parseAmount(x.amount), 0)); document.querySelector('#moriaTotal').textContent = money(state.expenses.filter(x => x.month === state.month && x.owner === state.profile.partner).reduce((s, x) => s + parseAmount(x.amount), 0));
   const upcoming = upcomingEvents().slice(0, 6); document.querySelector('#events').innerHTML = upcoming.length ? upcoming.map(x => `<article class="event"><div><b>${x.title}</b><span>${new Date(`${x.date}T00:00:00`).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' })}</span></div><span class="tag">${x.cost ? `מומלץ לחסוך ${money(x.cost)}` : (x.recurring ? 'אירוע שנתי' : 'תזכורת')}</span></article>`).join('') : '<div class="empty">אין אירועים קרובים</div>';
   const items = state.expenses.filter(x => x.month === state.month).slice().reverse().slice(0, 5); document.querySelector('#expensesList').innerHTML = items.length ? items.map(x => `<article class="expense"><div><b>💸 ${x.description}</b><small>${x.owner}</small></div><div class="expense-actions"><span class="amount">-${money(x.amount)}</span><button type="button" class="expense-action edit-expense" data-edit-expense="${x.id || ''}" aria-label="עריכת הוצאה">✎</button><button type="button" class="expense-action delete-expense" data-delete-expense="${x.id || ''}" aria-label="מחיקת הוצאה">×</button></div></article>`).join('') : '<div class="empty">עדיין לא הוזנו הוצאות משתנות</div>';
-  renderChart(); save();
+  renderChart(); renderNotificationPreview(); save();
 }
 async function openSettings(event) {
   event?.preventDefault();
@@ -103,6 +136,8 @@ async function openSettings(event) {
 }
 document.querySelector('#addExpenseBtn').onclick = () => { editingExpenseId = null; document.querySelector('#expenseForm').reset(); document.querySelector('#expenseDialogTitle').textContent = 'הוצאה משתנה'; document.querySelector('#expenseSubmit').textContent = 'הוסף הוצאה'; document.querySelector('#expenseDialog').showModal(); };
 document.querySelector('#settingsBtn')?.addEventListener('click', openSettings);
+document.querySelector('#notificationsBtn')?.addEventListener('click', () => { renderNotificationPreview(); document.querySelector('#notificationsDialog').showModal(); });
+document.querySelector('#enableNotificationsBtn')?.addEventListener('click', async () => { if (!('Notification' in window)) { document.querySelector('#notificationStatus').textContent = 'הדפדפן הזה לא תומך בהתראות.'; return; } const permission = await Notification.requestPermission(); document.querySelector('#notificationStatus').textContent = permission === 'granted' ? 'ההתראות הופעלו. בדיקה תתבצע בכל יום ב־10:00.' : 'ההתראות לא הופעלו. אפשר לאשר אותן דרך הגדרות הדפדפן.'; if (permission === 'granted') maybeSendNotification(); });
 document.querySelector('#authBtn').onclick = async () => { if (cloud?.getUser()) await cloud.signOut(); else if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר לענן, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 document.querySelector('#loginGoogleBtn').onclick = async () => { cloud?.setRememberDevice(document.querySelector('#rememberDevice').checked); if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 const openEventDialog = () => { const form = document.querySelector('#eventForm'); form.reset(); form.elements.namedItem('date').value = isoDate(new Date()); document.querySelector('#eventDialog').showModal(); };
@@ -113,7 +148,7 @@ document.querySelector('#resourcesBtn').onclick = () => { const form = document.
 document.querySelector('#eventForm').onsubmit = e => { if (e.submitter?.value === 'cancel') { e.preventDefault(); document.querySelector('#eventDialog').close(); return; } e.preventDefault(); const f = new FormData(e.target); state.events.push({ id: crypto.randomUUID(), title: String(f.get('title') || '').trim(), date: f.get('date'), cost: parseAmount(f.get('cost')), oneTime: true }); document.querySelector('#eventDialog').close(); render(); };
 document.querySelector('#resourcesForm').onsubmit = e => { if (e.submitter?.value === 'cancel') { e.preventDefault(); document.querySelector('#resourcesDialog').close(); return; } e.preventDefault(); const f = new FormData(e.target); readGiftCards('giftCardsResources'); state.resources.cash = parseAmount(f.get('cash')); document.querySelector('#resourcesDialog').close(); render(); };
 document.querySelectorAll('.month-arrow').forEach(button => button.onclick = () => { const d = new Date(state.month + '-01'); d.setMonth(d.getMonth() + Number(button.dataset.shift)); loadMonth(d.toISOString().slice(0, 7)); render(); });
-document.querySelector('#expenseForm').onsubmit = e => { if (e.submitter?.value === 'cancel') { e.preventDefault(); document.querySelector('#expenseDialog').close(); return; } e.preventDefault(); const f = new FormData(e.target); const values = { description: String(f.get('description') || '').trim(), amount: parseAmount(f.get('amount')), owner: f.get('owner'), month: state.month }; const existing = state.expenses.find(x => x.id === editingExpenseId); if (existing) Object.assign(existing, values); else state.expenses.push({ id: crypto.randomUUID(), ...values }); editingExpenseId = null; document.querySelector('#expenseDialog').close(); render(); };
+document.querySelector('#expenseForm').onsubmit = e => { if (e.submitter?.value === 'cancel') { e.preventDefault(); document.querySelector('#expenseDialog').close(); return; } e.preventDefault(); const f = new FormData(e.target); const values = { description: String(f.get('description') || '').trim(), amount: parseAmount(f.get('amount')), owner: f.get('owner'), month: state.month, date: new Date().toISOString().slice(0, 10) }; const existing = state.expenses.find(x => x.id === editingExpenseId); if (existing) Object.assign(existing, values); else state.expenses.push({ id: crypto.randomUUID(), ...values }); editingExpenseId = null; document.querySelector('#expenseDialog').close(); render(); };
 document.querySelector('#expensesList').onclick = e => { const editButton = e.target.closest('[data-edit-expense]'); const deleteButton = e.target.closest('[data-delete-expense]'); const id = (editButton || deleteButton)?.dataset.editExpense || (editButton || deleteButton)?.dataset.deleteExpense; if (!id) return; const item = state.expenses.find(x => x.id === id); if (!item) return; if (deleteButton) { if (confirm('למחוק את ההוצאה הזו?')) { state.expenses = state.expenses.filter(x => x.id !== id); render(); } return; } editingExpenseId = id; const form = document.querySelector('#expenseForm'); form.elements.namedItem('description').value = item.description || ''; form.elements.namedItem('amount').value = item.amount || ''; form.elements.namedItem('owner').value = item.owner || 'משותפת'; document.querySelector('#expenseDialogTitle').textContent = 'עריכת הוצאה'; document.querySelector('#expenseSubmit').textContent = 'שמירת שינוי'; document.querySelector('#expenseDialog').showModal(); };
 document.querySelector('#settingsForm').onsubmit = e => { if (e.submitter?.value === 'cancel') { e.preventDefault(); document.querySelector('#settingsDialog').close(); return; } e.preventDefault(); const f = new FormData(e.target); state.myIncome = parseAmount(f.get('myIncome')); state.moriaIncome = parseAmount(f.get('moriaIncome')); readGiftCards('giftCardsSettings'); state.resources.cash = parseAmount(f.get('cash')); document.querySelectorAll('.fixed-row [data-k]').forEach(input => { state.fixed[input.dataset.i][input.dataset.k] = input.dataset.k === 'amount' ? parseAmount(input.value) : input.value; }); document.querySelector('#settingsDialog').close(); render(); };
 const addGiftCard = () => { state.resources.giftCards.push({ id: crypto.randomUUID(), name: '', amount: 0 }); renderGiftCards('giftCardsSettings'); renderGiftCards('giftCardsResources'); };
@@ -145,6 +180,6 @@ document.querySelector('#joinHouseholdBtn').onclick = async () => {
 const loginScreen = document.querySelector('#loginScreen'); const appShell = document.querySelector('#appShell');
 function showApp() { loginScreen.hidden = true; loginScreen.style.display = 'none'; appShell.hidden = false; appShell.style.display = 'block'; window.scrollTo({ top: 0, behavior: 'instant' }); }
 function showLogin() { loginScreen.hidden = false; loginScreen.style.display = 'grid'; appShell.hidden = true; appShell.style.display = 'none'; window.scrollTo({ top: 0, behavior: 'instant' }); }
-async function bootstrap() { showLogin(); if (cloud?.enabled) { const result = await cloud.init(); if (result.user) { const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } } }
-window.addEventListener('household-auth-changed', async () => { if (cloud.getUser()) { const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } else showLogin(); });
+async function bootstrap() { showLogin(); if (cloud?.enabled) { const result = await cloud.init(); if (result.user) { const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); scheduleNotifications(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } } }
+window.addEventListener('household-auth-changed', async () => { if (cloud.getUser()) { const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); scheduleNotifications(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } else showLogin(); });
 bootstrap();
