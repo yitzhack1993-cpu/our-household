@@ -75,17 +75,12 @@ function renderNotificationPreview() {
 }
 function maybeSendNotification() {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  if (new Date().getHours() < 10) return;
   const candidate = notificationCandidate();
   if (!candidate || localStorage.getItem(notificationKey()) === candidate.title) return;
   new Notification('ניהול כלכלי', { body: `${candidate.title}\n${candidate.body}\n${candidate.amount}`, icon: 'app-icon-v2.png', tag: 'household-budget-daily' });
   localStorage.setItem(notificationKey(), candidate.title);
 }
-function scheduleNotifications() {
-  renderNotificationPreview(); maybeSendNotification();
-  const now = new Date(); const next = new Date(now); next.setHours(10, 0, 0, 0); if (next <= now) next.setDate(next.getDate() + 1);
-  window.setTimeout(() => { maybeSendNotification(); scheduleNotifications(); }, Math.max(1000, next - now));
-}
+function checkNotificationsOnOpen() { renderNotificationPreview(); maybeSendNotification(); }
 function renderChart() {
   const sums = {};
   state.fixed.forEach(x => { sums[x.category || 'אחר'] = (sums[x.category || 'אחר'] || 0) + parseAmount(x.amount); });
@@ -137,7 +132,7 @@ async function openSettings(event) {
 document.querySelector('#addExpenseBtn').onclick = () => { editingExpenseId = null; document.querySelector('#expenseForm').reset(); document.querySelector('#expenseDialogTitle').textContent = 'הוצאה משתנה'; document.querySelector('#expenseSubmit').textContent = 'הוסף הוצאה'; document.querySelector('#expenseDialog').showModal(); };
 document.querySelector('#settingsBtn')?.addEventListener('click', openSettings);
 document.querySelector('#notificationsBtn')?.addEventListener('click', () => { renderNotificationPreview(); document.querySelector('#notificationsDialog').showModal(); });
-document.querySelector('#enableNotificationsBtn')?.addEventListener('click', async () => { if (!('Notification' in window)) { document.querySelector('#notificationStatus').textContent = 'הדפדפן הזה לא תומך בהתראות.'; return; } const permission = await Notification.requestPermission(); document.querySelector('#notificationStatus').textContent = permission === 'granted' ? 'ההתראות הופעלו. בדיקה תתבצע בכל יום ב־10:00.' : 'ההתראות לא הופעלו. אפשר לאשר אותן דרך הגדרות הדפדפן.'; if (permission === 'granted') maybeSendNotification(); });
+document.querySelector('#enableNotificationsBtn')?.addEventListener('click', async () => { if (!('Notification' in window)) { document.querySelector('#notificationStatus').textContent = 'הדפדפן הזה לא תומך בהתראות.'; return; } const permission = await Notification.requestPermission(); document.querySelector('#notificationStatus').textContent = permission === 'granted' ? 'ההתראות הופעלו. בדיקה תתבצע בכל פתיחת האפליקציה.' : 'ההתראות לא הופעלו. אפשר לאשר אותן דרך הגדרות הדפדפן.'; if (permission === 'granted') maybeSendNotification(); });
 document.querySelector('#authBtn').onclick = async () => { if (cloud?.getUser()) await cloud.signOut(); else if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר לענן, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 document.querySelector('#loginGoogleBtn').onclick = async () => { cloud?.setRememberDevice(document.querySelector('#rememberDevice').checked); if (cloud?.enabled) await cloud.signIn(); else alert('כדי להתחבר, יש להכניס את פרטי Supabase בקובץ supabase-config.js.'); };
 const openEventDialog = () => { const form = document.querySelector('#eventForm'); form.reset(); form.elements.namedItem('date').value = isoDate(new Date()); document.querySelector('#eventDialog').showModal(); };
@@ -180,6 +175,6 @@ document.querySelector('#joinHouseholdBtn').onclick = async () => {
 const loginScreen = document.querySelector('#loginScreen'); const appShell = document.querySelector('#appShell');
 function showApp() { loginScreen.hidden = true; loginScreen.style.display = 'none'; appShell.hidden = false; appShell.style.display = 'block'; window.scrollTo({ top: 0, behavior: 'instant' }); }
 function showLogin() { loginScreen.hidden = false; loginScreen.style.display = 'grid'; appShell.hidden = true; appShell.style.display = 'none'; window.scrollTo({ top: 0, behavior: 'instant' }); }
-async function bootstrap() { showLogin(); if (cloud?.enabled) { const result = await cloud.init(); if (result.user) { const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); scheduleNotifications(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } } }
-window.addEventListener('household-auth-changed', async () => { if (cloud.getUser()) { const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); scheduleNotifications(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } else showLogin(); });
+async function bootstrap() { showLogin(); if (cloud?.enabled) { const result = await cloud.init(); if (result.user) { const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); checkNotificationsOnOpen(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } } }
+window.addEventListener('household-auth-changed', async () => { if (cloud.getUser()) { const remote = await cloud.load(); if (remote) normalizeState(remote); document.querySelector('#authBtn').textContent = 'יציאה'; showApp(); render(); checkNotificationsOnOpen(); if (!cloud.hasMembership()) document.querySelector('#householdDialog').showModal(); } else showLogin(); });
 bootstrap();
