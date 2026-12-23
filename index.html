@@ -13,6 +13,7 @@
   <style>
     .side-bubble{position:fixed;left:16px;border:0;border-radius:50%;width:52px;height:52px;z-index:5;background:#fff;color:#0f766e;box-shadow:0 8px 24px #153c4430;font-size:22px;cursor:pointer}.event-bubble{bottom:86px}.resource-bubble{bottom:24px;background:#f6c85f;color:#17333a}.side-bubble:hover{transform:scale(1.05)}
     .notification-badge{position:absolute;transform:translate(8px,-8px);background:#e85d75;color:#fff;border-radius:999px;font:700 11px/18px Arial;width:18px;height:18px}.notification-preview{margin:12px 0 16px}.notification-card{border-radius:18px;padding:16px;color:#17333a;border:1px solid #d6e4e2;background:#f6fbfa;box-shadow:0 8px 20px #153c4412}.notification-card.positive{border-right:5px solid #27a87d}.notification-card.reminder{border-right:5px solid #f0ad4e}.notification-card.event{border-right:5px solid #8b7cf6}.notification-card-head,.notification-settings-row{display:flex;justify-content:space-between;gap:12px;align-items:center}.notification-card-head{font-size:12px;color:#54706e;margin-bottom:12px}.notification-card b{display:block;font-size:17px;margin-bottom:7px}.notification-card p{margin:0 0 10px;line-height:1.6}.notification-card strong{font-size:14px}.notification-empty{padding:24px;text-align:center;border-radius:16px;background:#f3f8f7;color:#54706e}.notification-settings-row{padding:13px 0;border-top:1px solid #e4eeec;border-bottom:1px solid #e4eeec;margin-bottom:14px}.notification-settings-row small{display:block;color:#77908d;margin-top:4px}.notification-time{font-size:22px;font-weight:800;color:#0f766e}.notification-status{text-align:center;margin:10px 0 0;min-height:20px}
+    .hamburger-button{border:0;border-radius:12px;background:#0f766e;color:#fff;font-size:22px;width:42px;height:42px;cursor:pointer}.top-actions{display:flex;align-items:center;gap:8px}.side-menu-backdrop{position:fixed;inset:0;background:#17333a70;z-index:20}.side-menu{position:fixed;top:0;right:0;bottom:0;width:min(370px,90vw);background:#fff;z-index:21;padding:20px 16px;box-shadow:-16px 0 40px #17333a35;display:flex;flex-direction:column;transform:translateX(0);animation:menu-in .18s ease-out}.side-menu[hidden],.side-menu-backdrop[hidden]{display:none}@keyframes menu-in{from{transform:translateX(100%)}to{transform:translateX(0)}}.menu-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e3edeb;padding:2px 5px 18px}.menu-head h2{margin:0;font-size:21px}.menu-close{border:0;border-radius:11px;background:#eef8f5;color:#0f766e;width:38px;height:38px;font-size:25px;cursor:pointer}.menu-profile{display:flex;gap:11px;align-items:center;background:#effaf6;border-radius:16px;padding:13px;margin:16px 3px}.menu-avatar{width:40px;height:40px;border-radius:13px;background:#0f766e;color:#fff;display:grid;place-items:center;font-weight:800}.menu-profile small{display:block;color:#74908c;margin-top:4px}.menu-links,.menu-bottom{display:grid;gap:5px}.menu-link{border:0;background:transparent;color:#294b4b;text-align:right;border-radius:13px;padding:14px 12px;font-size:16px;cursor:pointer}.menu-link:hover,.menu-link.active{background:#effaf6;color:#0f766e;font-weight:700}.menu-icon{display:inline-block;width:28px}.menu-spacer{flex:1}.menu-bottom{border-top:1px solid #e3edeb;padding-top:10px}.menu-bottom .logout-link:hover{background:#fff1ef;color:#ad3b36}.reset-chip{display:inline-block;background:#fff3d6;color:#7d6122;border-radius:999px;padding:4px 8px;font-size:11px;margin-right:5px}.history-intro{background:#f1faf7;border-radius:14px;padding:13px;color:#4f7470;line-height:1.5;margin-bottom:14px}
     .expense-actions{display:flex;align-items:center;gap:6px}.expense-action{border:0;background:transparent;border-radius:8px;padding:4px 7px;font-size:18px;line-height:1;cursor:pointer}.edit-expense{color:#0f766e}.delete-expense{color:#b42318}.expense-action:hover{background:#eef7f6}
     .gift-card-row{display:grid;grid-template-columns:1fr 100px 34px;gap:7px;margin:8px 0}.gift-card-row input{margin:0}.field-hint{display:block;color:#77908d;font-size:12px;margin-top:5px}
   </style>
@@ -39,7 +40,7 @@
   <main id="appShell" class="shell" hidden>
     <header class="topbar">
       <div><p class="eyebrow">משק הבית</p><h1 id="householdNameTitle">הבית שלנו</h1></div>
-      <div><button type="button" class="icon-button" id="notificationsBtn" aria-label="התראות">🔔<span id="notificationBadge" class="notification-badge" hidden>1</span></button><button type="button" class="icon-button" id="settingsBtn" aria-label="הגדרות">⚙️</button><button type="button" class="text-button" id="authBtn">התחברות</button></div>
+      <div class="top-actions"><button type="button" class="icon-button" id="notificationsBtn" aria-label="התראות">🔔<span id="notificationBadge" class="notification-badge" hidden>1</span></button><button type="button" class="hamburger-button" id="menuBtn" aria-label="פתיחת תפריט">☰</button></div>
     </header>
 
     <section class="month-row">
@@ -77,6 +78,22 @@
 
     <button class="fab" id="addExpenseBtn">＋ הוצאה משתנה</button>
   </main>
+  <div id="menuBackdrop" class="side-menu-backdrop" hidden></div>
+  <aside id="sideMenu" class="side-menu" hidden aria-label="תפריט ראשי">
+    <div class="menu-head"><h2>תפריט</h2><button type="button" class="menu-close" id="menuClose" aria-label="סגירת תפריט">×</button></div>
+    <div class="menu-profile"><div class="menu-avatar">א</div><div><b id="menuHouseholdName">משפחת אפרגן</b><small id="menuMembers">יצחק ומוריה</small></div></div>
+    <nav class="menu-links">
+      <button type="button" class="menu-link active" data-menu-action="home"><span class="menu-icon">⌂</span>מסך ראשי</button>
+      <button type="button" class="menu-link" data-menu-action="history"><span class="menu-icon">◷</span>חודשים קודמים</button>
+      <button type="button" class="menu-link" data-menu-action="notifications"><span class="menu-icon">🔔</span>התראות</button>
+    </nav>
+    <div class="menu-spacer"></div>
+    <div class="menu-bottom">
+      <button type="button" class="menu-link" data-menu-action="settings"><span class="menu-icon">⚙️</span>הגדרות</button>
+      <button type="button" class="menu-link" data-menu-action="reset"><span class="menu-icon">↻</span>יום איפוס חודשי <span id="menuResetDay" class="reset-chip">10 בחודש</span></button>
+      <button type="button" class="menu-link logout-link" data-menu-action="logout"><span class="menu-icon">↪</span>התנתקות</button>
+    </div>
+  </aside>
   <button class="side-bubble event-bubble" id="sideAddEventBtn" type="button" aria-label="הוספת אירוע">＋</button>
   <button class="side-bubble resource-bubble" id="resourcesBtn" type="button" aria-label="מזומן וגיפט קארד">💰</button>
 
@@ -129,6 +146,11 @@
     <div class="notification-settings-row"><span><b>מועד הבדיקה</b><small>בעת פתיחת האפליקציה</small></span><span class="notification-time">✓</span></div>
     <button type="button" class="primary" id="enableNotificationsBtn">הפעלת התראות במכשיר</button>
     <p id="notificationStatus" class="muted notification-status"></p>
+  </form></dialog>
+  <dialog id="historyDialog"><form method="dialog" id="historyForm">
+    <div class="dialog-head"><h2>חודשים קודמים</h2><button value="cancel" class="close">×</button></div>
+    <p class="history-intro">כאן יישמרו המחזורים הקודמים כדי שתוכלו לראות מגמות. ההוצאות המשתנות נשמרות, והמחזור החדש מתחיל לפי יום האיפוס שבחרתם.</p>
+    <div id="historyDialogList" class="history-list"></div>
   </form></dialog>
   <dialog id="householdDialog"><form method="dialog" id="householdForm">
     <div class="dialog-head"><h2>הצטרפות למשק הבית</h2></div>
